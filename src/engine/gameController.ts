@@ -1,6 +1,7 @@
 import { pickRandomDiner } from '../data/diners.ts';
 import { EGG_MODES } from '../data/eggModes.ts';
 import {
+  countRemainingMainShards,
   countRemainingMicroShards,
   createEggMetrics,
   createJaggedTearPolygon,
@@ -89,7 +90,6 @@ interface PointerSample {
   t: number;
 }
 
-const SERVE_UNLOCK_FRACTION = 0.82;
 const HIT_STOP_DURATION = 0.06; // 60ms (~4 frames) impact freeze on rip
 const CHARGE_RATE = 1 / 1.32; // Linear charge: sweet spot 0.24..0.80, pancake > 0.80
 
@@ -310,22 +310,38 @@ export class PeelGameController {
     this.emitHud();
   }
 
-  /** Commits the current egg to the garlic rice plate (or forces TIME'S UP when timer hits 0). */
-  serve(timedOut = false): PeelResult | null {
+  private canServeNow(): boolean {
+    return (
+      this.phase === 'peeling' &&
+      this.shards.length > 0 &&
+      countRemainingMainShards(this.shards) === 0
+    );
+  }
+
+  /** Commits the current egg to the garlic rice plate (or forces game over on timeout / fly landing). */
+  serve(timedOut = false, flyRuined = false): PeelResult | null {
     if (this.phase !== 'peeling') return null;
-    const removedFrac = getRemovedShellFraction(this.shards);
-    if (!timedOut && removedFrac < SERVE_UNLOCK_FRACTION) return null;
+    if (!timedOut && !flyRuined && !this.canServeNow()) return null;
+
+    if (this.activePointerId !== null && this.canvas.hasPointerCapture(this.activePointerId)) {
+      this.canvas.releasePointerCapture(this.activePointerId);
+    }
 
     this.phase = 'served';
     this.activeShardId = null;
     this.activePointerId = null;
     this.strands = [];
 
-    const microMissed = timedOut ? 0 : countRemainingMicroShards(this.shards);
+    const microMissed = timedOut || flyRuined ? 0 : countRemainingMicroShards(this.shards);
     const peelTimeMs =
       this.roundStartTimeMs > 0 ? Math.max(0, performance.now() - this.roundStartTimeMs) : 0;
 
-    if (microMissed > 0) {
+    if (flyRuined) {
+      this.emitAudio('fly_buzz', { intensity: 0.9 });
+      this.emitAudio('wrong_buzzer', { intensity: 0.85 });
+      this.emitAudio('sad_trombone', { intensity: 0.82 });
+      triggerHaptic([40, 25, 40]);
+    } else if (microMissed > 0) {
       this.emitAudio('crunch_fail', { intensity: 1 });
       this.emitAudio('sad_trombone', { intensity: 0.78 });
       triggerHaptic([35, 30, 75]);
@@ -349,7 +365,7 @@ export class PeelGameController {
       diner: this.dinerId,
       persona: this.persona,
       pancaked: false,
-      flyLanded: !timedOut && this.fly.active && this.fly.landed && !this.fly.swatted,
+      flyLanded: flyRuined || (!timedOut && this.fly.active && this.fly.landed && !this.fly.swatted),
       timedOut,
       ripCount: this.ripCount,
       maxCleanCombo: this.maxCleanCombo,
@@ -961,6 +977,7 @@ export class PeelGameController {
         }
       }
       this.updateDistractions(dt);
+      if (this.phase !== 'peeling') return;
       this.updateShards(dt);
     }
 
@@ -1267,9 +1284,8 @@ export class PeelGameController {
           this.fly.landed = true;
           this.fly.vx = 0;
           this.fly.vy = 0;
-          this.emitAudio('fly_buzz', { intensity: 0.8 });
-          this.emitAudio('wrong_buzzer', { intensity: 0.6 });
-          triggerHaptic(20);
+          this.serve(false, true);
+          return;
         } else {
           const speed = 118;
           const buzzX = Math.cos(this.timeSec * 14) * 55;
@@ -1384,7 +1400,7 @@ export class PeelGameController {
       remainingPct: Number(this.maskTracker.getRemainingPct().toFixed(1)),
       removedShellPct: Math.round(removedFrac * 100),
       timeLeftSec,
-      canServe: this.phase === 'peeling' && removedFrac >= SERVE_UNLOCK_FRACTION,
+      canServe: this.canServeNow(),
       cleanCombo: this.cleanCombo,
       ripCount: this.ripCount,
       microShardsLeft: countRemainingMicroShards(this.shards),

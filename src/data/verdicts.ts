@@ -37,7 +37,7 @@ export function getVerdict(result: PeelResult): VerdictInfo {
   if (result.flyLanded) {
     return {
       stamp: 'LANGAW ALERT!',
-      line: 'A fly landed on it and you still served it.',
+      line: 'Langaw landed on your egg. Ruined.',
       isCrunchFail: false,
       accentColor: '#D63B2F',
     };

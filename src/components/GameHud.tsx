@@ -11,8 +11,8 @@ export interface GameHudProps {
 
 /**
  * Ultra-clean 3-Element Mobile Thumb-Zone HUD (Single Unified Hard Mode):
- * Top safe-area: Compact PEEL ISSUE pill + Quick Restart + Mute toggle + bold tabular % & 40s timer.
- * Bottom safe-area: Chunky Serve button (locked until >=82% shell cleared).
+ * Top safe-area: Compact PEEL ISSUE pill + Quick Restart + Mute toggle + bold tabular % & 35s timer.
+ * Bottom safe-area: Chunky Serve button (locked until all main shell shards are cleared).
  */
 export function GameHud({
   hud,

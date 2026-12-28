@@ -6,6 +6,11 @@ import {
   sanitizePlayerName,
 } from '../src/data/leaderboard.ts';
 import { applyRoundToRecords, type PlayerRecords } from '../src/data/records.ts';
+import {
+  countRemainingMainShards,
+  createEggMetrics,
+  generateEggShards,
+} from '../src/engine/eggGeometry.ts';
 
 test('dual personal records track Best Clean Peel and Worst Disaster independently', () => {
   let state: PlayerRecords = {
@@ -154,4 +159,28 @@ test('leaderboard sanitization and eligibility enforce clean-serve guardrails', 
     }),
     false,
   );
+});
+
+test('countRemainingMainShards only hits 0 when every non-micro shard is removed', () => {
+  const metrics = createEggMetrics();
+  const shards = generateEggShards({
+    metrics,
+    impactPoint: { x: 0, y: 0 },
+    shardCount: 16,
+    microShardCount: 2,
+    baseAdhesion: 0.68,
+  });
+
+  const mainShards = shards.filter((s) => !s.isMicro);
+  assert.equal(countRemainingMainShards(shards), mainShards.length);
+
+  // Removing all but one main shard still keeps count > 0
+  for (let i = 0; i < mainShards.length - 1; i++) {
+    mainShards[i].removed = true;
+  }
+  assert.equal(countRemainingMainShards(shards), 1);
+
+  // Removing the final main shard unlocks serve even if micro-shards remain
+  mainShards[mainShards.length - 1].removed = true;
+  assert.equal(countRemainingMainShards(shards), 0);
 });

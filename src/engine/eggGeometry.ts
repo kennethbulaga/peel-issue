@@ -742,6 +742,15 @@ export function getRemovedShellFraction(shards: readonly Shard[]): number {
   return totalArea > 0 ? removedArea / totalArea : 0;
 }
 
+/** Counts remaining attached non-micro shell shards (must be 0 before Serve unlocks). */
+export function countRemainingMainShards(shards: readonly Shard[]): number {
+  let count = 0;
+  for (const s of shards) {
+    if (!s.removed && !s.isMicro) count++;
+  }
+  return count;
+}
+
 /** Counts remaining attached micro-shards (used for the CRUNCH fail check on Serve). */
 export function countRemainingMicroShards(shards: readonly Shard[]): number {
   let count = 0;
