@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getDinerVerdictReaction } from '../src/data/diners.ts';
+import {
+  isEligibleForLeaderboard,
+  sanitizePlayerName,
+} from '../src/data/leaderboard.ts';
 import { applyRoundToRecords, type PlayerRecords } from '../src/data/records.ts';
 
 test('dual personal records track Best Clean Peel and Worst Disaster independently', () => {
@@ -88,4 +92,66 @@ test('family diners (Nanay, Tatay, Bunso) react hysterically to CRUNCH and laugh
   });
   assert.equal(yolkBunso.mood, 'laughing');
   assert.ok(yolkBunso.quote.includes('Ate'));
+});
+
+test('leaderboard sanitization and eligibility enforce clean-serve guardrails', () => {
+  assert.equal(sanitizePlayerName('  <script>Kenzo!</script>  '), 'scriptKenzoscript');
+  assert.equal(sanitizePlayerName('Juan   Dela   Cruz 123456'), 'Juan Dela Cruz 123');
+
+  // Clean serve passes
+  assert.equal(
+    isEligibleForLeaderboard({
+      eggRemainingPct: 96.4,
+      peelTimeMs: 14200,
+      microShardsMissed: 0,
+      mode: 'sari-sari',
+      diner: 'nanay',
+      pancaked: false,
+      ripCount: 0,
+      maxCleanCombo: 12,
+    }),
+    true,
+  );
+
+  // CRUNCH, timeout, fly landed, pancake, or impossibly fast (<4s) must fail
+  assert.equal(
+    isEligibleForLeaderboard({
+      eggRemainingPct: 98.0,
+      peelTimeMs: 12000,
+      microShardsMissed: 1,
+      mode: 'sari-sari',
+      diner: 'nanay',
+      pancaked: false,
+      ripCount: 0,
+      maxCleanCombo: 10,
+    }),
+    false,
+  );
+  assert.equal(
+    isEligibleForLeaderboard({
+      eggRemainingPct: 100.0,
+      peelTimeMs: 2000,
+      microShardsMissed: 0,
+      mode: 'sari-sari',
+      diner: 'nanay',
+      pancaked: false,
+      ripCount: 0,
+      maxCleanCombo: 10,
+    }),
+    false,
+  );
+  assert.equal(
+    isEligibleForLeaderboard({
+      eggRemainingPct: 91.0,
+      peelTimeMs: 25000,
+      microShardsMissed: 0,
+      mode: 'sari-sari',
+      diner: 'nanay',
+      pancaked: false,
+      timedOut: true,
+      ripCount: 1,
+      maxCleanCombo: 5,
+    }),
+    false,
+  );
 });

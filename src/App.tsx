@@ -3,6 +3,7 @@ import { soundManager } from './audio/soundManager.ts';
 import { DisasterCard } from './components/DisasterCard.tsx';
 import { GameCanvas } from './components/GameCanvas.tsx';
 import { GameHud } from './components/GameHud.tsx';
+import { LeaderboardModal } from './components/LeaderboardModal.tsx';
 import { DEFAULT_EGG_MODE } from './data/eggModes.ts';
 import {
   saveAndRecordRound,
@@ -53,6 +54,8 @@ export function App() {
   const [card, setCard] = useState<ComposedDisasterCard | null>(null);
   const [recordOutcome, setRecordOutcome] = useState<RecordUpdateOutcome | null>(null);
   const [muted, setMuted] = useState<boolean>(() => soundManager.isMuted());
+  const [leaderboardOpen, setLeaderboardOpen] = useState(false);
+  const [highlightScoreId, setHighlightScoreId] = useState<number | null>(null);
 
   const handleControllerReady = useCallback((ctrl: PeelGameController | null) => {
     controllerRef.current = ctrl;
@@ -133,6 +136,10 @@ export function App() {
         muted={muted}
         onToggleMute={handleToggleMute}
         onRestart={handlePeelAnother}
+        onOpenLeaderboard={() => {
+          setHighlightScoreId(null);
+          setLeaderboardOpen(true);
+        }}
         onServe={handleServe}
       />
 
@@ -143,7 +150,18 @@ export function App() {
           recordOutcome={recordOutcome}
           persona={persona}
           onTogglePersona={handleTogglePersona}
+          onOpenLeaderboard={(id) => {
+            setHighlightScoreId(id ?? null);
+            setLeaderboardOpen(true);
+          }}
           onPeelAnother={handlePeelAnother}
+        />
+      )}
+
+      {leaderboardOpen && (
+        <LeaderboardModal
+          highlightId={highlightScoreId}
+          onClose={() => setLeaderboardOpen(false)}
         />
       )}
     </main>

@@ -1,5 +1,11 @@
 import { useState } from 'react';
 import { DINERS } from '../data/diners.ts';
+import {
+  isEligibleForLeaderboard,
+  loadSavedPlayerName,
+  sanitizePlayerName,
+  submitLeaderboardScore,
+} from '../data/leaderboard.ts';
 import type { RecordUpdateOutcome } from '../data/records.ts';
 import { formatCopyRoast } from '../data/verdicts.ts';
 import type { ComposedDisasterCard } from '../engine/cardComposer.ts';
@@ -11,6 +17,7 @@ export interface DisasterCardProps {
   recordOutcome: RecordUpdateOutcome | null;
   persona: PlayerPersona;
   onTogglePersona: () => void;
+  onOpenLeaderboard: (highlightId?: number) => void;
   onPeelAnother: () => void;
 }
 
@@ -28,10 +35,38 @@ export function DisasterCard({
   recordOutcome,
   persona,
   onTogglePersona,
+  onOpenLeaderboard,
   onPeelAnother,
 }: DisasterCardProps) {
   const [copied, setCopied] = useState(false);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
+  const [playerName, setPlayerName] = useState<string>(() => loadSavedPlayerName());
+  const [submitting, setSubmitting] = useState(false);
+  const [submittedId, setSubmittedId] = useState<number | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  const canSubmitScore = isEligibleForLeaderboard(result);
+
+  const handleSubmitScore = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canSubmitScore || submitting || submittedId !== null) return;
+    const clean = sanitizePlayerName(playerName);
+    if (!clean) {
+      setSubmitError('Enter a name first.');
+      return;
+    }
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      const entry = await submitLeaderboardScore(clean, result);
+      setPlayerName(entry.playerName);
+      setSubmittedId(entry.id);
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Could not post score.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const handleSaveOrShare = async () => {
     if (!card) return;
@@ -179,6 +214,71 @@ export function DisasterCard({
                 </span>
               )}
             </div>
+          </div>
+        )}
+
+        {/* Inline Leaderboard Submit (Clean Serves Only) */}
+        {canSubmitScore && (
+          <div className="w-full">
+            {submittedId !== null ? (
+              <button
+                type="button"
+                onClick={() => onOpenLeaderboard(submittedId)}
+                className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border-2 border-ink bg-egg-yolk/25 px-3 py-2 text-xs font-black text-egg-yolk transition-transform duration-100 ease-out active:scale-[0.98]"
+              >
+                🏆 Score posted! View Leaderboard →
+              </button>
+            ) : (
+              <form
+                onSubmit={(e) => void handleSubmitScore(e)}
+                className="flex w-full items-center gap-1.5"
+              >
+                <input
+                  type="text"
+                  value={playerName}
+                  onChange={(e) => setPlayerName(e.target.value)}
+                  maxLength={18}
+                  placeholder="Name for Top 15 leaderboard"
+                  aria-label="Your name for the leaderboard"
+                  className="min-h-10 min-w-0 flex-1 rounded-xl border-2 border-ink bg-ticket-paper px-3 py-1.5 text-xs font-bold text-ink placeholder:text-ink/45 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border-2 border-ink bg-egg-yolk px-3.5 py-1.5 text-xs font-black text-ink shadow-[0_3px_0_#2B211A] transition-transform duration-100 ease-out active:translate-y-0.5 active:scale-[0.97] disabled:opacity-60"
+                >
+                  {submitting ? (
+                    '...'
+                  ) : (
+                    <>
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth={2.5}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="h-3.5 w-3.5 shrink-0"
+                        aria-hidden="true"
+                      >
+                        <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+                        <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+                        <path d="M4 22h16" />
+                        <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+                        <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+                        <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+                      </svg>
+                      <span>Post</span>
+                    </>
+                  )}
+                </button>
+              </form>
+            )}
+            {submitError && (
+              <p className="mt-1 text-center text-[11px] font-bold text-stamp-red">
+                {submitError}
+              </p>
+            )}
           </div>
         )}
 

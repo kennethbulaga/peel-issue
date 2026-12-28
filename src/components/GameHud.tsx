@@ -5,6 +5,7 @@ export interface GameHudProps {
   muted: boolean;
   onToggleMute: () => void;
   onRestart: () => void;
+  onOpenLeaderboard: () => void;
   onServe: () => void;
 }
 
@@ -18,6 +19,7 @@ export function GameHud({
   muted,
   onToggleMute,
   onRestart,
+  onOpenLeaderboard,
   onServe,
 }: GameHudProps) {
   const isRoundOver = hud.phase === 'pancaked' || hud.phase === 'served';
@@ -37,6 +39,16 @@ export function GameHud({
               HARD
             </span>
           </div>
+
+          <button
+            type="button"
+            onClick={onOpenLeaderboard}
+            aria-label="Open cleanest peels leaderboard"
+            title="Leaderboard"
+            className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-ink bg-counter-surface/92 text-sm font-black text-egg-white shadow-md transition-transform duration-100 ease-out active:scale-95"
+          >
+            🏆
+          </button>
 
           <button
             type="button"
