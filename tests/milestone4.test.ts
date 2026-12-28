@@ -1,0 +1,91 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { getDinerVerdictReaction } from '../src/data/diners.ts';
+import { applyRoundToRecords, type PlayerRecords } from '../src/data/records.ts';
+
+test('dual personal records track Best Clean Peel and Worst Disaster independently', () => {
+  let state: PlayerRecords = {
+    bestCleanPct: null,
+    worstDisasterPct: null,
+    roundsPlayed: 0,
+  };
+
+  // Round 1: clean 84.5% peel sets both Best and Worst initially
+  const r1 = applyRoundToRecords(state, {
+    eggRemainingPct: 84.5,
+    peelTimeMs: 18000,
+    microShardsMissed: 0,
+    mode: 'hot-pot',
+    diner: 'nanay',
+    pancaked: false,
+    ripCount: 1,
+    maxCleanCombo: 5,
+  });
+  assert.equal(r1.isNewBest, true);
+  assert.equal(r1.isNewWorst, true);
+  assert.equal(r1.records.bestCleanPct, 84.5);
+  assert.equal(r1.records.worstDisasterPct, 84.5);
+  state = r1.records;
+
+  // Round 2: CRUNCH fail at 96.0% must NOT count as Best Clean Peel
+  const r2 = applyRoundToRecords(state, {
+    eggRemainingPct: 96.0,
+    peelTimeMs: 12000,
+    microShardsMissed: 1,
+    mode: 'ice-bathed',
+    diner: 'tatay',
+    pancaked: false,
+    ripCount: 0,
+    maxCleanCombo: 10,
+  });
+  assert.equal(r2.isNewBest, false);
+  assert.equal(r2.records.bestCleanPct, 84.5);
+  state = r2.records;
+
+  // Round 3: 0.0% pancake slam sets new Worst Disaster without overwriting Best Clean
+  const r3 = applyRoundToRecords(state, {
+    eggRemainingPct: 0,
+    peelTimeMs: 1400,
+    microShardsMissed: 0,
+    mode: 'sari-sari',
+    diner: 'bunso',
+    pancaked: true,
+    ripCount: 1,
+    maxCleanCombo: 0,
+  });
+  assert.equal(r3.isNewBest, false);
+  assert.equal(r3.isNewWorst, true);
+  assert.equal(r3.records.bestCleanPct, 84.5);
+  assert.equal(r3.records.worstDisasterPct, 0);
+  assert.equal(r3.records.roundsPlayed, 3);
+});
+
+test('family diners (Nanay, Tatay, Bunso) react hysterically to CRUNCH and laugh at bare yolks', () => {
+  const crunchNanay = getDinerVerdictReaction({
+    eggRemainingPct: 88.2,
+    peelTimeMs: 15000,
+    microShardsMissed: 1,
+    mode: 'hot-pot',
+    diner: 'nanay',
+    pancaked: false,
+    ripCount: 0,
+    maxCleanCombo: 6,
+  });
+  assert.equal(crunchNanay.mood, 'crunch');
+  assert.equal(crunchNanay.actionTag, 'SPAT IT OUT!');
+  assert.match(crunchNanay.quote, /balat/i);
+
+  const yolkBunso = getDinerVerdictReaction({
+    eggRemainingPct: 18.4,
+    peelTimeMs: 22000,
+    microShardsMissed: 0,
+    mode: 'sari-sari',
+    diner: 'bunso',
+    persona: 'fem',
+    pancaked: false,
+    ripCount: 5,
+    maxCleanCombo: 1,
+  });
+  assert.equal(yolkBunso.mood, 'laughing');
+  assert.ok(yolkBunso.quote.includes('Ate'));
+});
